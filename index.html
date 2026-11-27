@@ -29,6 +29,9 @@ select{padding:4px 6px}
 .mil{font-size:1.1rem;font-weight:700;margin:0 0 6px}
 .code{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
 .code b{font:700 1.15rem ui-monospace,Consolas,monospace;min-width:5.5ch}
+.lv-g{font-weight:700;margin:14px 0 2px}.lv-g:first-child{margin-top:0}
+.lv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.lv span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 pre{white-space:pre-wrap;font-size:.8rem;max-height:40vh;overflow:auto;margin:8px 0 0}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);max-width:420px}
 </style>
@@ -61,6 +64,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
   <div class="row">
     <button id="readBtn" class="primary">Read codes</button>
     <button id="clearBtn" class="danger">Clear codes</button>
+    <button id="liveBtn">Live data (Peugeot)</button>
   </div>
   <label>Van make and model (makes the "Look up" links more accurate)
     <input id="vehicle" placeholder="e.g. Ford Transit 2.2 TDCi 2016" autocomplete="off"></label>
@@ -72,6 +76,12 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
   <p class="note"><b>Stored</b>: confirmed fault, usually what turned the light on.
     <b>Pending</b>: seen once, not confirmed yet.
     <b>Permanent</b>: the van clears this itself once it sees the fault is fixed.</p>
+</section>
+
+<section class="card" id="live" hidden>
+  <div id="liveRows"></div>
+  <p class="note">If the distance since the last regeneration keeps climbing well past the 10-regeneration average, regenerations may not be finishing. A longer motorway run usually lets one complete.</p>
+  <p class="note">Peugeot readings come from <a href="https://github.com/OBDb/Peugeot-Partner" target="_blank" rel="noopener">OBDb</a> (CC BY-SA 4.0), a volunteer database. They were tested on a 2019 Partner, so on older vans some may show "no answer" or look wrong. "No answer" means the van didn't reply to that reading.</p>
 </section>
 
 <details class="card"><summary>Adapter log</summary><pre id="log"></pre></details>
@@ -151,6 +161,11 @@ const DEMO = {
   '0101': '41 01 84 07 65 04',
   '03': '00A\r0: 43 04 04 01 22 63\r1: 02 99 24 63 00 00 00',
   '07': '47 01 01 01', '0A': 'NO DATA', '04': '44',
+  '22D52F': '62 D5 2F 85 01', '22D519': '62 D5 19 40 0D', '22D525': '62 D5 25 C0 17',
+  '22D526': '62 D5 26 40 0B 40 0B', '22D530': '62 D5 30 32 17', '22D415': '62 D4 15 0E 1B',
+  '22D47D': '62 D4 7D 0E 43', '22D429': '62 D4 29 0A F0', '22D446': '62 D4 46 10 68',
+  '22D78A': '62 D7 8A 07 0D', '22D467': '62 D4 67 05 20', '10C0': '50 C0', '22D536': '62 D5 36 19 00',
+  '22D49C': '62 D4 9C 00 02 52 EC',
 };
 const DEMO_CLEARED = { '0101': '41 01 00 07 65 04', '03': '43 00', '07': '47 00' };
 function demoLink() {
@@ -166,6 +181,7 @@ function demoLink() {
 
 async function init() {
   setStatus('Waking the reader…');
+  bus = 'default';
   await link.send('ATZ').catch(() => link.send('ATZ')); // some clones ignore the first one
   for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await link.send(c);
   setStatus("Talking to the van… (first contact can take up to 20 seconds)");
@@ -213,6 +229,98 @@ function parseMil(resp) {
   }
   return res;
 }
+// ---------- Peugeot live data (engine computer 6A8, replies from 688) ----------
+// Definitions copied unchanged from OBDb (github.com/OBDb/Peugeot-Partner and OBDb/Peugeot), CC BY-SA 4.0.
+const PARTNER = [{"g":"Particulate filter (DPF)","did":"D52F","name":"Particulate filter soot clogging level","fmt":{"len":16,"blsb":true,"max":6399,"div":10.24,"unit":"percent"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D519","name":"Distance traveled since the last regeneration","fmt":{"len":16,"blsb":true,"max":4095,"div":16,"unit":"kilometers"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D525","name":"Average mileage for the last 10 regenerations","fmt":{"len":16,"blsb":true,"max":4095,"div":16,"unit":"kilometers"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D526","name":"Additive mass in the particulate filter, grams","fmt":{"len":16,"blsb":true,"max":511,"div":128,"unit":"scalar"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D530","name":"Distance remaining before particulate filter replacement","fmt":{"len":16,"blsb":true,"max":524272,"min":-524288,"mul":16,"sign":true,"unit":"kilometers"},"src":"Peugeot"},{"g":"Engine","did":"D415","name":"Coolant temperature","fmt":{"len":16,"max":3003,"min":-3549,"div":10,"add":-273.1400146484,"sign":true,"unit":"celsius"},"src":"Peugeot-Partner"},{"g":"Engine","did":"D47D","name":"Oil temperature","fmt":{"len":16,"max":3003,"min":-3549,"div":10,"add":-273.1400146484,"sign":true,"unit":"celsius"},"src":"Peugeot-Partner"},{"g":"Engine","did":"D429","name":"Oil pressure","fmt":{"len":16,"max":65.53,"div":1000,"unit":"bars"},"src":"Peugeot-Partner"},{"g":"Engine","did":"D446","name":"High fuel pressure measured","fmt":{"len":16,"max":6553,"div":10,"unit":"bars"},"src":"Peugeot-Partner"},{"g":"Battery and service","did":"D78A","name":"Service battery voltage","fmt":{"len":16,"max":511,"div":128,"unit":"volts"},"src":"Peugeot-Partner"},{"g":"Battery and service","did":"D467","name":"Service battery charge status","fmt":{"len":16,"max":4095,"div":16,"unit":"percent"},"src":"Peugeot-Partner"},{"g":"Battery and service","did":"D536","name":"Distance to next oil change","fmt":{"len":16,"max":65535,"unit":"kilometers"},"src":"Peugeot-Partner","din":"C0"},{"g":"Battery and service","did":"D49C","name":"Total mileage","fmt":{"len":32,"max":4294967295,"unit":"kilometers"},"src":"Peugeot-Partner"}];
+const LABEL = { D52F: 'DPF soot level', D519: 'Distance since last regeneration', D525: 'Average distance between the last 10 regenerations',
+  D526: 'DPF additive (Eolys) collected in the filter', D530: 'Distance before the DPF needs replacing', D446: 'Fuel rail pressure',
+  D78A: 'Battery voltage', D467: 'Battery charge', D49C: 'Total mileage (engine computer)' };
+
+// Same rules as OBDb's reference decoder (.schemas/python/can/signals.py).
+function decodeSignal(bytes, f) {
+  const bix = f.bix || 0, len = f.len;
+  if (bix + len > bytes.length * 8) return undefined;
+  const data = bytes.slice();
+  if (f.blsb && len > 8) { const sb = bix >> 3, part = data.slice(sb, sb + ((len + 7) >> 3)).reverse(); data.splice(sb, part.length, ...part); }
+  let raw = 0;
+  for (let i = bix; i < bix + len; i++) raw = raw * 2 + ((data[i >> 3] >> (7 - (i & 7))) & 1);
+  if (f.sign && raw >= 2 ** (len - 1)) raw -= 2 ** len;
+  let v = raw * (f.mul ?? 1) / (f.div ?? 1) + (f.add ?? 0);
+  const min = f.min ?? 0;
+  if (f.max > min) v = Math.max(min, Math.min(v, f.max));
+  if (f.nullmin != null && v <= f.nullmin + Number.EPSILON) return null;
+  if (f.nullmax != null && v >= f.nullmax - Number.EPSILON) return null;
+  return v;
+}
+// undefined = no answer, null = van says not available, number = value.
+function parseDid(resp, s) {
+  const hex = messages(resp).find(h => h.startsWith('62' + s.did));
+  if (!hex) return undefined;
+  return decodeSignal((hex.slice(6).match(/../g) || []).map(h => parseInt(h, 16)), s.fmt);
+}
+function showValue(v, s) {
+  if (v === undefined) return 'no answer';
+  if (v === null) return 'not available';
+  const n = (x, d = 0) => x.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  switch (s.did === 'D526' ? 'grams' : s.fmt.unit) {
+    case 'kilometers': return `${n(v * 0.621371)} mi (${n(v)} km)`;
+    case 'percent': return `${n(v)} %`;
+    case 'celsius': return `${n(v)} °C`;
+    case 'bars': return `${n(v, v < 100 ? 1 : 0)} bar`;
+    case 'volts': return `${n(v, 1)} V`;
+    case 'grams': return `${n(v, 1)} g`;
+    default: return n(v, 1);
+  }
+}
+
+// The adapter talks to the standard OBD address for fault codes and to Peugeot's engine computer for live data.
+let bus = 'default';
+async function useBus(target) {
+  if (bus === target) return;
+  const cmds = target === 'engine'
+    ? ['ATSH6A8', 'ATCRA688', 'ATFCSH6A8', 'ATFCSD300000', 'ATFCSM1']
+    : ['ATSH7DF', 'ATAR', 'ATFCSM0'];
+  for (const c of cmds) await link.send(c);
+  bus = target;
+}
+
+let liveOn = false;
+function buildLive() {
+  const box = $('#liveRows'); if (box.childElementCount) return;
+  let group = '';
+  for (const s of PARTNER) {
+    if (s.g !== group) { group = s.g; const h = document.createElement('div'); h.className = 'lv-g'; h.textContent = group; box.append(h); }
+    const row = document.createElement('div'); row.className = 'lv';
+    const a = document.createElement('span'); a.textContent = LABEL[s.did] || s.name;
+    const b = document.createElement('span'); b.id = 'lv-' + s.did; b.textContent = '…';
+    row.append(a, b); box.append(row);
+  }
+}
+async function toggleLive() {
+  if (liveOn) { liveOn = false; $('#liveBtn').textContent = 'Stopping…'; $('#liveBtn').disabled = true; return; }
+  if (!isCan) { setStatus("Live data needs a van that uses CAN diagnostics (a 2008 or later Partner). Fault codes still work.", 'bad'); return; }
+  liveOn = true; buildLive(); $('#live').hidden = false;
+  setBusy(true, $('#liveBtn')); $('#liveBtn').textContent = 'Stop live data';
+  setStatus('Reading live data…');
+  try {
+    await useBus('engine');
+    for (let round = 0; liveOn; round++) {
+      let answered = 0;
+      for (const s of PARTNER) {
+        if (!liveOn) break;
+        if (s.din) await link.send('10' + s.din, 3000).catch(() => {});
+        const v = parseDid(await link.send('22' + s.did, 3000).catch(() => ''), s);
+        if (v !== undefined) answered++;
+        $('#lv-' + s.did).textContent = showValue(v, s);
+      }
+      if (round === 0 && liveOn && !answered) throw new Error("The engine computer didn't answer any Peugeot readings. Your van may use different ones. Fault codes still work.");
+      if (liveOn) { setStatus(`Live data updated ${new Date().toLocaleTimeString()}.`, 'ok'); await new Promise(r => setTimeout(r, 2000)); }
+    }
+    setStatus('Live data stopped.');
+  } catch (e) { setStatus(e.message, 'bad'); }
+  finally { liveOn = false; $('#liveBtn').textContent = 'Live data (Peugeot)'; setBusy(false); }
+}
+
 const busProblem = resp => /UNABLETOCONNECT|CANERROR|BUSERROR|BUSBUSY|FBERROR|DATAERROR/.test(lines(resp).join(' '));
 
 // ---------- What the codes mean ----------
@@ -275,8 +383,8 @@ function describe(code) {
 // ---------- Screen ----------
 function log(t) { const p = $('#log'); p.textContent += t + '\n'; p.scrollTop = p.scrollHeight; }
 function setStatus(t, cls = '') { const s = $('#status'); s.textContent = t; s.className = cls; }
-function setBusy(b) { document.querySelectorAll('button').forEach(x => { if (!x.closest('dialog')) x.disabled = b; }); if (!b) applySupport(); }
-function disconnected(msg) { if (!link) return; link = null; $('#actions').hidden = true; setStatus(msg, 'bad'); }
+function setBusy(b, except) { document.querySelectorAll('button').forEach(x => { if (!x.closest('dialog') && x !== except) x.disabled = b; }); if (!b) applySupport(); }
+function disconnected(msg) { if (!link) return; link = null; liveOn = false; $('#actions').hidden = true; setStatus(msg, 'bad'); }
 
 async function connect(kind) {
   setBusy(true);
@@ -294,6 +402,7 @@ async function connect(kind) {
 async function readCodes() {
   setBusy(true); setStatus('Reading codes…');
   try {
+    await useBus('default');
     const mil = parseMil(await link.send('0101', 10000));
     const found = new Map();
     for (const [label, mode, cmd] of [['Stored', 3, '03'], ['Pending', 7, '07'], ['Permanent', 10, '0A']]) {
@@ -334,6 +443,7 @@ async function clearCodes() {
   if (dlg.returnValue !== 'yes') return;
   setBusy(true); setStatus('Clearing codes…');
   try {
+    await useBus('default');
     const r = await link.send('04', 10000);
     if (!messages(r).some(h => h.startsWith('44'))) throw new Error("The van didn't confirm. Make sure the engine is off and the ignition is on, then try again.");
     setStatus('Codes cleared.', 'ok');
@@ -363,6 +473,7 @@ $('#serialBtn').onclick = () => connect('serial');
 $('#demoBtn').onclick = () => connect('demo');
 $('#readBtn').onclick = readCodes;
 $('#clearBtn').onclick = clearCodes;
+$('#liveBtn').onclick = toggleLive;
 try { $('#vehicle').value = localStorage.vehicle || ''; $('#vehicle').oninput = e => { localStorage.vehicle = e.target.value; }; } catch {}
 
 // Parser self-check: open the page with #test on the end of the address.
@@ -380,6 +491,16 @@ function selfTest() {
   eq(parseDtcs('4A 01 04 20', 10, true), ['P0420'], 'permanent');
   eq(parseMil('41 01 83 07 65 04\r41 01 00 00 00 00'), { on: true, count: 3 }, 'check-engine light');
   eq(busProblem('UNABLE TO CONNECT'), true, 'bus problem');
+  const P = did => PARTNER.find(s => s.did === did), val = (did, r = DEMO['22' + did]) => parseDid(r, P(did));
+  eq(val('D52F').toFixed(1), '38.0', 'soot % (little-endian)');
+  eq(val('D415').toFixed(1), '88.0', 'coolant (signed + offset)');
+  eq(val('D49C'), 152300, 'mileage (32-bit)');
+  eq(val('D530'), 95008, 'DPF distance (multiplier)');
+  eq(val('D530', '62D530FFFF'), -16, 'negative value');
+  eq(val('D429'), 2.8, 'oil pressure');
+  eq(val('D52F', '7F2231'), undefined, 'refused reading');
+  eq(val('D49C', '62D49C0102'), undefined, 'short reply');
+  eq(showValue(212, P('D519')), '132 mi (212 km)', 'miles shown');
   return 'All parser checks passed.';
 }
 if (location.hash === '#test') { try { setStatus(selfTest(), 'ok'); } catch (e) { setStatus('Self-check FAILED: ' + e.message, 'bad'); } }
