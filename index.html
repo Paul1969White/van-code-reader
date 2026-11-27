@@ -2,508 +2,209 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111316">
 <title>Van Code Reader</title>
 <style>
-:root{color-scheme:light dark;--bg:#f6f7f9;--fg:#15171a;--muted:#5b616b;--card:#fff;--line:#dde1e6;--accent:#1f6feb;--bad:#c62828;--ok:#2e7d32}
-@media (prefers-color-scheme:dark){:root{--bg:#111316;--fg:#e8eaed;--muted:#9aa0a6;--card:#1b1e22;--line:#2c3036;--accent:#4c8dff;--bad:#ef5350;--ok:#66bb6a}}
+/* Workshop-instrument look: dark-first panel, amber accent like a dash backlight. */
+:root{--bg:#f4f5f7;--fg:#15171a;--muted:#5b616b;--card:#fff;--line:#d9dde3;--accent:#c76a00;--ok:#2e7d32;--warn:#b26a00;--bad:#c62828;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1114;--fg:#e8eaed;--muted:#9aa0a6;--card:#181b1f;--line:#2b3036;--accent:#ffab40;--ok:#66bb6a;--warn:#ffb74d;--bad:#ef5350;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-main{max-width:640px;margin:auto;padding:16px}
-h1{font-size:1.4rem;margin:.2em 0 .6em}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:760px;margin:auto;padding:12px max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left))}
+h1{font-size:1.35rem;margin:.2em 0 .5em}
+h2{font-size:1.05rem;margin:0 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
 ol{margin:0;padding-left:1.3em}
 button,select,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px}
-button{font-weight:600;padding:12px 16px;min-height:48px;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button{font-weight:600;padding:11px 14px;min-height:46px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#111}
 button.danger{color:var(--bad);border-color:var(--bad)}
 button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
-.row button{flex:1 1 140px}
+.row button{flex:1 1 130px}
 .small,.note{font-size:.88rem;color:var(--muted)}
 label{display:block;margin-top:10px}
 input{display:block;width:100%;padding:10px;margin-top:4px}
 select{padding:4px 6px}
 #status{margin:10px 0 0}
-.ok{color:var(--ok)}.bad{color:var(--bad)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.alert{position:sticky;top:env(safe-area-inset-top,0);z-index:5;border-radius:12px;padding:14px;margin:0 0 12px;font-weight:700;font-size:1.05rem;border:2px solid}
+.alert.bad{background:color-mix(in srgb,var(--bad) 15%,var(--card));border-color:var(--bad)}
+.alert.warn{background:color-mix(in srgb,var(--warn) 15%,var(--card));border-color:var(--warn)}
+.alert.info{background:color-mix(in srgb,var(--accent) 12%,var(--card));border-color:var(--accent);color:var(--fg)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{border:0;min-height:42px;padding:6px 4px;font-size:.92rem;background:transparent}
+.tabs button[aria-selected=true]{background:var(--accent);color:#111}
 .mil{font-size:1.1rem;font-weight:700;margin:0 0 6px}
 .code{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
 .code b{font:700 1.15rem ui-monospace,Consolas,monospace;min-width:5.5ch}
+.dials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+@media (max-width:520px){.dials{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dials>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 2px}
+.bars{display:grid;gap:12px}
 .lv-g{font-weight:700;margin:14px 0 2px}.lv-g:first-child{margin-top:0}
 .lv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.lv span:first-child{min-width:0}
 .lv span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.lv.dim span:last-child{color:var(--muted);font-weight:400}
+.pill{display:inline-block;font-size:.8rem;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
 pre{white-space:pre-wrap;font-size:.8rem;max-height:40vh;overflow:auto;margin:8px 0 0}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);max-width:420px}
+/* Head-up display: black, huge numbers, can be mirrored for a windscreen reflection. */
+#hud{position:fixed;inset:0;z-index:20;background:#000;color:#fff;--fg:#fff;--muted:#9aa0a6;--line:#333;--accent:#ffab40;--warn:#ffb74d;--bad:#ff5252;--bg:#000;
+  display:grid;grid-template-rows:1fr auto auto;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#hud[hidden]{display:none}
+#hudFlip{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:8px;min-height:0}
+#hudFlip.fx{transform:scaleX(-1)}#hudFlip.fy{transform:scaleY(-1)}#hudFlip.fx.fy{transform:scale(-1,-1)}
+#hudFlip>div{min-height:0;container-type:size}
+#hudSpeed{grid-row:1/3}
+#hudAlert{font-size:clamp(14px,4.2vmin,30px);line-height:1.2;font-weight:800;text-align:center;padding:4px 8px;border-radius:10px;margin-top:6px;max-height:28vh;overflow:hidden}
+#hudAlert.bad{background:var(--bad);color:#000}#hudAlert.warn{background:var(--warn);color:#000}#hudAlert.info{border:2px solid var(--accent);color:var(--accent)}
+.hudbar{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.hudbar button{background:#111;color:#fff;border-color:#444;min-height:44px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
 <h1>Van Code Reader</h1>
 
-<section class="card">
+<section class="card" id="connectCard">
   <ol>
     <li>Plug the reader into the van's OBD port (under the dash, near the steering column).</li>
     <li>Turn the ignition on. The engine can be running.</li>
     <li>Tap <b>Connect</b> and pick the reader (often called OBDII, V-LINK, Vgate or similar). You don't need to pair it in your phone's settings first.</li>
   </ol>
   <p id="support" class="note" hidden></p>
-</section>
-
-<section class="card">
-  <div class="row">
+  <div class="row" style="margin-top:12px">
     <button id="bleBtn" class="primary">Connect (Bluetooth)</button>
     <button id="serialBtn">Connect (USB / COM port)</button>
     <button id="demoBtn">Try demo</button>
   </div>
   <label class="small" id="baudWrap">USB cable speed (only change if USB won't connect)
     <select id="baud"><option>38400</option><option>115200</option><option>9600</option></select></label>
-  <p id="status" role="status" aria-live="polite">Not connected.</p>
 </section>
 
-<section class="card" id="actions" hidden>
-  <div class="row">
-    <button id="readBtn" class="primary">Read codes</button>
-    <button id="clearBtn" class="danger">Clear codes</button>
-    <button id="liveBtn">Live data (Peugeot)</button>
+<p id="status" role="status" aria-live="polite">Not connected.</p>
+<div id="alert" class="alert" role="alert" hidden></div>
+
+<nav class="tabs" id="tabs" role="tablist" hidden>
+  <button role="tab" data-tab="codes" aria-selected="true">Codes</button>
+  <button role="tab" data-tab="dash" aria-selected="false">Dashboard</button>
+  <button role="tab" data-tab="sensors" aria-selected="false">Sensors</button>
+  <button role="tab" data-tab="info" aria-selected="false">Van info</button>
+</nav>
+
+<section id="tab-codes" data-panel hidden>
+  <div class="card">
+    <div class="row">
+      <button id="readBtn" class="primary">Read codes</button>
+      <button id="clearBtn" class="danger">Clear codes</button>
+    </div>
+    <label>Van make and model (makes the "Look up" links more accurate)
+      <input id="vehicle" placeholder="e.g. Peugeot Partner 1.6 HDi 2014" autocomplete="off"></label>
   </div>
-  <label>Van make and model (makes the "Look up" links more accurate)
-    <input id="vehicle" placeholder="e.g. Ford Transit 2.2 TDCi 2016" autocomplete="off"></label>
+  <div class="card" id="results" hidden>
+    <p id="mil" class="mil"></p>
+    <div id="codes"></div>
+    <p class="note"><b>Stored</b>: confirmed fault, usually what turned the light on.
+      <b>Pending</b>: seen once, not confirmed yet.
+      <b>Permanent</b>: the van clears this itself once it sees the fault is fixed.</p>
+  </div>
 </section>
 
-<section class="card" id="results" hidden>
-  <p id="mil" class="mil"></p>
-  <div id="codes"></div>
-  <p class="note"><b>Stored</b>: confirmed fault, usually what turned the light on.
-    <b>Pending</b>: seen once, not confirmed yet.
-    <b>Permanent</b>: the van clears this itself once it sees the fault is fixed.</p>
+<section id="tab-dash" data-panel hidden>
+  <div class="card">
+    <div class="row">
+      <button id="dashBtn" class="primary">Start dashboard</button>
+      <button id="hudBtn">Head-up display</button>
+      <button id="logBtn">Record trip</button>
+      <button id="csvBtn" disabled>Download trip (CSV)</button>
+    </div>
+    <p class="note" id="dashNote">Speed comes from the engine computer. It's not your legal speedometer.</p>
+  </div>
+  <div class="dials" id="dials">
+    <div id="g-rpm"></div><div id="g-speed"></div><div id="g-coolant"></div>
+    <div id="g-boost"></div><div id="g-volts"></div><div id="g-load"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Particulate filter (DPF)</h2>
+    <div class="bars"><div id="b-soot"></div><div id="b-regen"></div></div>
+    <p class="note" id="regenNote">The bar under the soot level shows the distance since the last regeneration against the average gap between the last 10. If it keeps going past the average, regenerations may not be finishing. A longer motorway run usually lets one complete.</p>
+  </div>
+  <div class="card">
+    <h2>Peugeot readings</h2>
+    <div id="liveRows"></div>
+    <p class="note">A few of these update every 10 seconds, in turn. Peugeot readings come from <a href="https://github.com/OBDb/Peugeot-Partner" target="_blank" rel="noopener">OBDb</a> (CC BY-SA 4.0), a volunteer database tested on a 2019 Partner, so on older vans some may show "no answer" or look wrong.</p>
+  </div>
 </section>
 
-<section class="card" id="live" hidden>
-  <div id="liveRows"></div>
-  <p class="note">If the distance since the last regeneration keeps climbing well past the 10-regeneration average, regenerations may not be finishing. A longer motorway run usually lets one complete.</p>
-  <p class="note">Peugeot readings come from <a href="https://github.com/OBDb/Peugeot-Partner" target="_blank" rel="noopener">OBDb</a> (CC BY-SA 4.0), a volunteer database. They were tested on a 2019 Partner, so on older vans some may show "no answer" or look wrong. "No answer" means the van didn't reply to that reading.</p>
+<section id="tab-sensors" data-panel hidden>
+  <div class="card">
+    <h2>Standard sensors</h2>
+    <p class="note">Every sensor the engine computer says it supports, read once.</p>
+    <button id="stdBtn" class="primary">Read standard sensors</button>
+    <div id="stdList"></div>
+  </div>
+  <div class="card">
+    <h2>All Peugeot readings</h2>
+    <p class="note">Tries every engine reading OBDb lists for the Partner (about 80). Takes about a minute. Only works with the van stopped.</p>
+    <button id="pegBtn" class="primary">Scan Peugeot readings</button>
+    <div id="pegList"></div>
+  </div>
+</section>
+
+<section id="tab-info" data-panel hidden>
+  <div class="card">
+    <h2>Vehicle identification (VIN)</h2>
+    <button id="vinBtn">Read VIN</button>
+    <p id="vin"></p>
+  </div>
+  <div class="card">
+    <h2>Emissions readiness</h2>
+    <p class="note">Shows whether the van's self-tests have finished since codes were last cleared. Clearing codes resets them, and they need a few days of mixed driving to finish. The UK MOT checks the warning light and smoke, not these.</p>
+    <button id="readyBtn">Check readiness</button>
+    <div id="readiness"></div>
+  </div>
+  <div class="card">
+    <h2>Freeze frame</h2>
+    <p class="note">Engine conditions at the moment the fault that turned the light on was stored.</p>
+    <button id="freezeBtn">Read freeze frame</button>
+    <div id="freeze"></div>
+  </div>
+  <div class="card">
+    <h2>Code history</h2>
+    <p class="note">Saved on this phone each time you read codes, so you can see when a fault first appeared or came back.</p>
+    <div id="history"></div>
+    <button id="histClear" style="margin-top:8px">Clear history</button>
+  </div>
 </section>
 
 <details class="card"><summary>Adapter log</summary><pre id="log"></pre></details>
 </main>
 
+<div id="hud" hidden>
+  <div id="hudFlip">
+    <div id="hudSpeed"></div><div id="hudRpm"></div><div id="hudCoolant"></div>
+  </div>
+  <div id="hudAlert" role="alert" hidden></div>
+  <div class="hudbar">
+    <button id="hudFlipX" class="hudopt">Mirror ↔</button>
+    <button id="hudFlipY" class="hudopt">Mirror ↕</button>
+    <button id="hudExit">Exit HUD</button>
+  </div>
+</div>
+
 <dialog id="confirmClear">
   <p><b>Clear all codes?</b></p>
   <p>This turns off the check-engine light. Only do it after the fault is fixed, or the light will come back.</p>
-  <p>It also resets the emissions readiness checks, so an MOT emissions test may fail until you've driven for a few days.</p>
+  <p>It also resets the emissions readiness checks, so they need a few days of driving to finish again.</p>
   <p>Engine <b>off</b>, ignition <b>on</b>.</p>
   <form method="dialog" class="row"><button value="no">Cancel</button><button value="yes" class="danger">Yes, clear codes</button></form>
 </dialog>
 
-<script>
-const $ = s => document.querySelector(s);
-const enc = new TextEncoder();
-// BLE services used by common ELM327 clones, Vgate/Veepeak and OBDLink/vLinker adapters.
-const BLE_SERVICES = [0xfff0, 0xffe0, 0x18f0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
-let link = null, isCan = true;
-
-// ---------- Talking to the ELM327 adapter ----------
-// Every reply ends with a '>' prompt. Commands are queued so replies never interleave.
-function makeLink(write) {
-  let buf = '', waiter = null, queue = Promise.resolve();
-  const onData = text => {
-    buf += text;
-    const i = buf.indexOf('>');
-    if (i >= 0 && waiter) { const w = waiter; waiter = null; const out = buf.slice(0, i); buf = buf.slice(i + 1); w(out); }
-  };
-  const exchange = (cmd, ms) => new Promise((resolve, reject) => {
-    buf = '';
-    const t = setTimeout(() => { waiter = null; reject(new Error(`The reader didn't answer (${cmd}).`)); }, ms);
-    waiter = out => { clearTimeout(t); log(`< ${out.trim()}`); resolve(out); };
-    log(`> ${cmd}`);
-    Promise.resolve(write(cmd + '\r')).catch(e => { clearTimeout(t); waiter = null; reject(e); });
-  });
-  const send = (cmd, ms = 5000) => (queue = queue.catch(() => {}).then(() => exchange(cmd, ms)));
-  return { onData, send };
-}
-
-async function connectBle() {
-  const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
-  setStatus(`Connecting to ${dev.name || 'reader'}…`);
-  const gatt = await dev.gatt.connect();
-  let rx, tx;
-  for (const s of await gatt.getPrimaryServices()) {
-    const cs = await s.getCharacteristics();
-    rx = cs.find(c => c.properties.notify || c.properties.indicate);
-    tx = cs.find(c => c.properties.write || c.properties.writeWithoutResponse);
-    if (rx && tx) break;
-  }
-  if (!rx || !tx) { gatt.disconnect(); throw new Error("Connected, but this reader's Bluetooth layout isn't one this app knows. Send me the reader's brand and I'll add it."); }
-  const dec = new TextDecoder();
-  const l = makeLink(d => tx.properties.write ? tx.writeValueWithResponse(enc.encode(d)) : tx.writeValueWithoutResponse(enc.encode(d)));
-  rx.addEventListener('characteristicvaluechanged', e => l.onData(dec.decode(e.target.value)));
-  await rx.startNotifications();
-  dev.addEventListener('gattserverdisconnected', () => disconnected('The reader disconnected.'));
-  return l;
-}
-
-async function connectSerial() {
-  const port = await navigator.serial.requestPort();
-  await port.open({ baudRate: +$('#baud').value });
-  const writer = port.writable.getWriter();
-  const l = makeLink(d => writer.write(enc.encode(d)));
-  (async () => {
-    const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
-    try { for (;;) { const { value, done } = await reader.read(); if (done) break; l.onData(value); } } catch {}
-    disconnected('The reader disconnected.');
-  })();
-  return l;
-}
-
-// Fake van for trying the app without a reader.
-const DEMO = {
-  ATZ: '\r\rELM327 v1.5', ATDPN: 'A6', '0100': '41 00 BE 3E B8 11',
-  '0101': '41 01 84 07 65 04',
-  '03': '00A\r0: 43 04 04 01 22 63\r1: 02 99 24 63 00 00 00',
-  '07': '47 01 01 01', '0A': 'NO DATA', '04': '44',
-  '22D52F': '62 D5 2F 85 01', '22D519': '62 D5 19 40 0D', '22D525': '62 D5 25 C0 17',
-  '22D526': '62 D5 26 40 0B 40 0B', '22D530': '62 D5 30 32 17', '22D415': '62 D4 15 0E 1B',
-  '22D47D': '62 D4 7D 0E 43', '22D429': '62 D4 29 0A F0', '22D446': '62 D4 46 10 68',
-  '22D78A': '62 D7 8A 07 0D', '22D467': '62 D4 67 05 20', '10C0': '50 C0', '22D536': '62 D5 36 19 00',
-  '22D49C': '62 D4 9C 00 02 52 EC',
-};
-const DEMO_CLEARED = { '0101': '41 01 00 07 65 04', '03': '43 00', '07': '47 00' };
-function demoLink() {
-  let cleared = false;
-  const l = makeLink(cmd => {
-    cmd = cmd.trim();
-    const r = (cleared && DEMO_CLEARED[cmd]) || DEMO[cmd] || 'OK';
-    if (cmd === '04') cleared = true;
-    setTimeout(() => l.onData(r + '\r\r>'), 150);
-  });
-  return l;
-}
-
-async function init() {
-  setStatus('Waking the reader…');
-  bus = 'default';
-  await link.send('ATZ').catch(() => link.send('ATZ')); // some clones ignore the first one
-  for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await link.send(c);
-  setStatus("Talking to the van… (first contact can take up to 20 seconds)");
-  const r = await link.send('0100', 20000);
-  if (!messages(r).some(h => h.startsWith('4100')))
-    throw new Error("The reader works but can't reach the van. Check the ignition is on and the plug is pushed fully in, then connect again.");
-  isCan = /[6-9A-C]$/i.test(lines(await link.send('ATDPN')).join(''));
-}
-
-// ---------- Decoding replies ----------
-function lines(resp) {
-  return resp.toUpperCase().split(/[\r\n]+/).map(s => s.replace(/\s+/g, ''))
-    .filter(s => s && !/^(SEARCHING|BUSINIT|OK|AT|ELM)/.test(s));
-}
-// Joins multi-frame CAN replies ("00A", "0:...", "1:...") into one hex string per message.
-function messages(resp) {
-  const out = []; let multi = null;
-  for (const l of lines(resp)) {
-    if (/^[0-9A-F]{3}$/.test(l)) { multi = { len: parseInt(l, 16), hex: '' }; out.push(multi); continue; }
-    const m = l.match(/^[0-9A-F]:(.*)$/);
-    if (m && multi) { multi.hex += m[1]; continue; }
-    multi = null; out.push({ hex: l });
-  }
-  return out.map(o => o.len ? o.hex.slice(0, o.len * 2) : o.hex).filter(h => /^[0-9A-F]+$/.test(h));
-}
-function decodeDtc(a, b) {
-  return 'PCBU'[a >> 6] + ((a >> 4) & 3) + (a & 15).toString(16).toUpperCase() + b.toString(16).toUpperCase().padStart(2, '0');
-}
-function parseDtcs(resp, mode, can) {
-  const want = (0x40 + mode).toString(16).toUpperCase(), codes = [];
-  for (const hex of messages(resp)) {
-    if (!hex.startsWith(want)) continue;
-    let bytes = (hex.slice(2).match(/../g) || []).map(h => parseInt(h, 16));
-    if (can) bytes = bytes.slice(1, 1 + 2 * bytes[0]); // CAN replies start with a code count
-    for (let i = 0; i + 1 < bytes.length; i += 2)
-      if (bytes[i] || bytes[i + 1]) codes.push(decodeDtc(bytes[i], bytes[i + 1]));
-  }
-  return [...new Set(codes)];
-}
-function parseMil(resp) {
-  let res = null;
-  for (const hex of messages(resp)) if (hex.startsWith('4101') && hex.length >= 6) {
-    const a = parseInt(hex.slice(4, 6), 16);
-    res = { on: !!(a & 0x80) || !!res?.on, count: (a & 0x7f) + (res?.count || 0) };
-  }
-  return res;
-}
-// ---------- Peugeot live data (engine computer 6A8, replies from 688) ----------
-// Definitions copied unchanged from OBDb (github.com/OBDb/Peugeot-Partner and OBDb/Peugeot), CC BY-SA 4.0.
-const PARTNER = [{"g":"Particulate filter (DPF)","did":"D52F","name":"Particulate filter soot clogging level","fmt":{"len":16,"blsb":true,"max":6399,"div":10.24,"unit":"percent"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D519","name":"Distance traveled since the last regeneration","fmt":{"len":16,"blsb":true,"max":4095,"div":16,"unit":"kilometers"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D525","name":"Average mileage for the last 10 regenerations","fmt":{"len":16,"blsb":true,"max":4095,"div":16,"unit":"kilometers"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D526","name":"Additive mass in the particulate filter, grams","fmt":{"len":16,"blsb":true,"max":511,"div":128,"unit":"scalar"},"src":"Peugeot"},{"g":"Particulate filter (DPF)","did":"D530","name":"Distance remaining before particulate filter replacement","fmt":{"len":16,"blsb":true,"max":524272,"min":-524288,"mul":16,"sign":true,"unit":"kilometers"},"src":"Peugeot"},{"g":"Engine","did":"D415","name":"Coolant temperature","fmt":{"len":16,"max":3003,"min":-3549,"div":10,"add":-273.1400146484,"sign":true,"unit":"celsius"},"src":"Peugeot-Partner"},{"g":"Engine","did":"D47D","name":"Oil temperature","fmt":{"len":16,"max":3003,"min":-3549,"div":10,"add":-273.1400146484,"sign":true,"unit":"celsius"},"src":"Peugeot-Partner"},{"g":"Engine","did":"D429","name":"Oil pressure","fmt":{"len":16,"max":65.53,"div":1000,"unit":"bars"},"src":"Peugeot-Partner"},{"g":"Engine","did":"D446","name":"High fuel pressure measured","fmt":{"len":16,"max":6553,"div":10,"unit":"bars"},"src":"Peugeot-Partner"},{"g":"Battery and service","did":"D78A","name":"Service battery voltage","fmt":{"len":16,"max":511,"div":128,"unit":"volts"},"src":"Peugeot-Partner"},{"g":"Battery and service","did":"D467","name":"Service battery charge status","fmt":{"len":16,"max":4095,"div":16,"unit":"percent"},"src":"Peugeot-Partner"},{"g":"Battery and service","did":"D536","name":"Distance to next oil change","fmt":{"len":16,"max":65535,"unit":"kilometers"},"src":"Peugeot-Partner","din":"C0"},{"g":"Battery and service","did":"D49C","name":"Total mileage","fmt":{"len":32,"max":4294967295,"unit":"kilometers"},"src":"Peugeot-Partner"}];
-const LABEL = { D52F: 'DPF soot level', D519: 'Distance since last regeneration', D525: 'Average distance between the last 10 regenerations',
-  D526: 'DPF additive (Eolys) collected in the filter', D530: 'Distance before the DPF needs replacing', D446: 'Fuel rail pressure',
-  D78A: 'Battery voltage', D467: 'Battery charge', D49C: 'Total mileage (engine computer)' };
-
-// Same rules as OBDb's reference decoder (.schemas/python/can/signals.py).
-function decodeSignal(bytes, f) {
-  const bix = f.bix || 0, len = f.len;
-  if (bix + len > bytes.length * 8) return undefined;
-  const data = bytes.slice();
-  if (f.blsb && len > 8) { const sb = bix >> 3, part = data.slice(sb, sb + ((len + 7) >> 3)).reverse(); data.splice(sb, part.length, ...part); }
-  let raw = 0;
-  for (let i = bix; i < bix + len; i++) raw = raw * 2 + ((data[i >> 3] >> (7 - (i & 7))) & 1);
-  if (f.sign && raw >= 2 ** (len - 1)) raw -= 2 ** len;
-  let v = raw * (f.mul ?? 1) / (f.div ?? 1) + (f.add ?? 0);
-  const min = f.min ?? 0;
-  if (f.max > min) v = Math.max(min, Math.min(v, f.max));
-  if (f.nullmin != null && v <= f.nullmin + Number.EPSILON) return null;
-  if (f.nullmax != null && v >= f.nullmax - Number.EPSILON) return null;
-  return v;
-}
-// undefined = no answer, null = van says not available, number = value.
-function parseDid(resp, s) {
-  const hex = messages(resp).find(h => h.startsWith('62' + s.did));
-  if (!hex) return undefined;
-  return decodeSignal((hex.slice(6).match(/../g) || []).map(h => parseInt(h, 16)), s.fmt);
-}
-function showValue(v, s) {
-  if (v === undefined) return 'no answer';
-  if (v === null) return 'not available';
-  const n = (x, d = 0) => x.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
-  switch (s.did === 'D526' ? 'grams' : s.fmt.unit) {
-    case 'kilometers': return `${n(v * 0.621371)} mi (${n(v)} km)`;
-    case 'percent': return `${n(v)} %`;
-    case 'celsius': return `${n(v)} °C`;
-    case 'bars': return `${n(v, v < 100 ? 1 : 0)} bar`;
-    case 'volts': return `${n(v, 1)} V`;
-    case 'grams': return `${n(v, 1)} g`;
-    default: return n(v, 1);
-  }
-}
-
-// The adapter talks to the standard OBD address for fault codes and to Peugeot's engine computer for live data.
-let bus = 'default';
-async function useBus(target) {
-  if (bus === target) return;
-  const cmds = target === 'engine'
-    ? ['ATSH6A8', 'ATCRA688', 'ATFCSH6A8', 'ATFCSD300000', 'ATFCSM1']
-    : ['ATSH7DF', 'ATAR', 'ATFCSM0'];
-  for (const c of cmds) await link.send(c);
-  bus = target;
-}
-
-let liveOn = false;
-function buildLive() {
-  const box = $('#liveRows'); if (box.childElementCount) return;
-  let group = '';
-  for (const s of PARTNER) {
-    if (s.g !== group) { group = s.g; const h = document.createElement('div'); h.className = 'lv-g'; h.textContent = group; box.append(h); }
-    const row = document.createElement('div'); row.className = 'lv';
-    const a = document.createElement('span'); a.textContent = LABEL[s.did] || s.name;
-    const b = document.createElement('span'); b.id = 'lv-' + s.did; b.textContent = '…';
-    row.append(a, b); box.append(row);
-  }
-}
-async function toggleLive() {
-  if (liveOn) { liveOn = false; $('#liveBtn').textContent = 'Stopping…'; $('#liveBtn').disabled = true; return; }
-  if (!isCan) { setStatus("Live data needs a van that uses CAN diagnostics (a 2008 or later Partner). Fault codes still work.", 'bad'); return; }
-  liveOn = true; buildLive(); $('#live').hidden = false;
-  setBusy(true, $('#liveBtn')); $('#liveBtn').textContent = 'Stop live data';
-  setStatus('Reading live data…');
-  try {
-    await useBus('engine');
-    for (let round = 0; liveOn; round++) {
-      let answered = 0;
-      for (const s of PARTNER) {
-        if (!liveOn) break;
-        if (s.din) await link.send('10' + s.din, 3000).catch(() => {});
-        const v = parseDid(await link.send('22' + s.did, 3000).catch(() => ''), s);
-        if (v !== undefined) answered++;
-        $('#lv-' + s.did).textContent = showValue(v, s);
-      }
-      if (round === 0 && liveOn && !answered) throw new Error("The engine computer didn't answer any Peugeot readings. Your van may use different ones. Fault codes still work.");
-      if (liveOn) { setStatus(`Live data updated ${new Date().toLocaleTimeString()}.`, 'ok'); await new Promise(r => setTimeout(r, 2000)); }
-    }
-    setStatus('Live data stopped.');
-  } catch (e) { setStatus(e.message, 'bad'); }
-  finally { liveOn = false; $('#liveBtn').textContent = 'Live data (Peugeot)'; setBusy(false); }
-}
-
-const busProblem = resp => /UNABLETOCONNECT|CANERROR|BUSERROR|BUSBUSY|FBERROR|DATAERROR/.test(lines(resp).join(' '));
-
-// ---------- What the codes mean ----------
-const DESC = {
-  P0010: 'Camshaft timing actuator circuit (bank 1)', P0011: 'Camshaft timing over-advanced (bank 1)',
-  P0016: 'Crankshaft / camshaft position correlation', P0087: 'Fuel rail pressure too low',
-  P0088: 'Fuel rail pressure too high', P0093: 'Fuel system large leak detected',
-  P0100: 'Mass air flow (MAF) sensor circuit', P0101: 'Mass air flow (MAF) sensor range/performance',
-  P0102: 'Mass air flow sensor circuit low', P0103: 'Mass air flow sensor circuit high',
-  P0106: 'Manifold / boost pressure sensor range/performance', P0110: 'Intake air temperature sensor circuit',
-  P0115: 'Coolant temperature sensor circuit', P0117: 'Coolant temperature sensor circuit low',
-  P0118: 'Coolant temperature sensor circuit high', P0120: 'Throttle / pedal position sensor A circuit',
-  P0128: 'Coolant not warming up enough (often a stuck-open thermostat)',
-  P0130: 'Oxygen sensor circuit (bank 1 sensor 1)', P0133: 'Oxygen sensor slow response (bank 1 sensor 1)',
-  P0135: 'Oxygen sensor heater circuit (bank 1 sensor 1)', P0141: 'Oxygen sensor heater circuit (bank 1 sensor 2)',
-  P0171: 'Running too lean (bank 1)', P0172: 'Running too rich (bank 1)',
-  P0174: 'Running too lean (bank 2)', P0175: 'Running too rich (bank 2)',
-  P0190: 'Fuel rail pressure sensor circuit', P0191: 'Fuel rail pressure sensor range/performance',
-  P0200: 'Injector circuit', P0234: 'Turbo overboost', P0299: 'Turbo underboost (not enough boost)',
-  P0300: 'Random / multiple cylinder misfire', P0325: 'Knock sensor 1 circuit',
-  P0335: 'Crankshaft position sensor circuit', P0340: 'Camshaft position sensor circuit',
-  P0380: 'Glow plug circuit', P0400: 'EGR flow', P0401: 'EGR flow too low (often a clogged EGR valve)',
-  P0402: 'EGR flow too high', P0403: 'EGR control circuit', P0404: 'EGR control range/performance',
-  P0420: 'Catalytic converter efficiency below threshold (bank 1)', P0430: 'Catalytic converter efficiency below threshold (bank 2)',
-  P0440: 'Evaporative emission (EVAP) system', P0442: 'EVAP system small leak', P0455: 'EVAP system large leak (check the fuel cap)',
-  P0456: 'EVAP system very small leak', P0470: 'Exhaust pressure sensor', P0480: 'Cooling fan control circuit',
-  P0500: 'Vehicle speed sensor', P0505: 'Idle control system', P0506: 'Idle speed lower than expected',
-  P0507: 'Idle speed higher than expected', P0562: 'Battery / system voltage low', P0563: 'Battery / system voltage high',
-  P0600: 'Engine computer communication link', P0606: 'Engine computer processor fault', P0627: 'Fuel pump control circuit',
-  P0670: 'Glow plug control module circuit', P0700: 'Gearbox fault – the gearbox computer has its own code',
-  P0715: 'Gearbox input speed sensor circuit', P0730: 'Incorrect gear ratio', P0741: 'Torque converter clutch stuck off',
-  P2002: 'Diesel particulate filter (DPF) efficiency below threshold', P2015: 'Intake manifold flap position sensor range/performance',
-  P2096: 'Post-catalyst fuel trim too lean', P2097: 'Post-catalyst fuel trim too rich',
-  P2135: 'Throttle / pedal position sensors disagree', P2263: 'Turbo boost system performance',
-  P242F: 'DPF blocked with ash', P2452: 'DPF pressure sensor circuit', P2453: 'DPF pressure sensor range/performance',
-  P2458: 'DPF regeneration taking too long', P2459: 'DPF regenerating too often', P2463: 'DPF blocked with soot (needs a regeneration)',
-  P203F: 'AdBlue level too low', P20EE: 'AdBlue / SCR NOx catalyst efficiency below threshold', P2BAD: 'NOx emissions too high – cause unknown',
-  U0100: 'Lost communication with engine computer', U0101: 'Lost communication with gearbox computer',
-  U0121: 'Lost communication with ABS module', U0140: 'Lost communication with body control module',
-  U0155: 'Lost communication with instrument cluster',
-  C0035: 'Left front wheel speed sensor circuit', C0040: 'Right front wheel speed sensor circuit',
-  C0045: 'Left rear wheel speed sensor circuit', C0050: 'Right rear wheel speed sensor circuit',
-};
-for (let n = 1; n <= 6; n++) {
-  DESC['P020' + n] = `Injector circuit – cylinder ${n}`;
-  DESC['P030' + n] = `Misfire – cylinder ${n}`;
-  DESC['P067' + n] = `Glow plug circuit – cylinder ${n}`;
-}
-const AREA = { P: 'Engine / gearbox', C: 'Chassis (brakes, ABS, steering)', B: 'Body (airbags, lights, locks)', U: 'Network – modules not talking to each other' };
-const PSUB = { 0: 'fuel, air and emissions', 1: 'fuel and air metering', 2: 'fuel injectors', 3: 'ignition or misfire',
-  4: 'emission controls (EGR, catalyst, DPF)', 5: 'speed, idle and inputs', 6: 'engine computer and outputs',
-  7: 'gearbox', 8: 'gearbox', 9: 'gearbox', A: 'hybrid system', B: 'hybrid system' };
-function describe(code) {
-  if (DESC[code]) return DESC[code];
-  const generic = code[1] === '0' || (code[0] === 'P' && code[1] === '2');
-  if (!generic) return `${AREA[code[0]]} – maker-specific code, tap Look up`;
-  return code[0] === 'P' && PSUB[code[2]] ? `Engine – ${PSUB[code[2]]}` : AREA[code[0]];
-}
-
-// ---------- Screen ----------
-function log(t) { const p = $('#log'); p.textContent += t + '\n'; p.scrollTop = p.scrollHeight; }
-function setStatus(t, cls = '') { const s = $('#status'); s.textContent = t; s.className = cls; }
-function setBusy(b, except) { document.querySelectorAll('button').forEach(x => { if (!x.closest('dialog') && x !== except) x.disabled = b; }); if (!b) applySupport(); }
-function disconnected(msg) { if (!link) return; link = null; liveOn = false; $('#actions').hidden = true; setStatus(msg, 'bad'); }
-
-async function connect(kind) {
-  setBusy(true);
-  try {
-    link = kind === 'ble' ? await connectBle() : kind === 'serial' ? await connectSerial() : demoLink();
-    await init();
-    setStatus(kind === 'demo' ? 'Demo connected (pretend van). Tap Read codes.' : 'Connected. Tap Read codes.', 'ok');
-    $('#actions').hidden = false;
-  } catch (e) {
-    link = null;
-    setStatus(e.name === 'NotFoundError' ? 'No reader picked. Tap Connect to try again.' : e.message, e.name === 'NotFoundError' ? '' : 'bad');
-  } finally { setBusy(false); }
-}
-
-async function readCodes() {
-  setBusy(true); setStatus('Reading codes…');
-  try {
-    await useBus('default');
-    const mil = parseMil(await link.send('0101', 10000));
-    const found = new Map();
-    for (const [label, mode, cmd] of [['Stored', 3, '03'], ['Pending', 7, '07'], ['Permanent', 10, '0A']]) {
-      const r = await link.send(cmd, 10000);
-      if (busProblem(r)) throw new Error("Lost contact with the van's computer. Check the ignition is on and try again.");
-      for (const c of parseDtcs(r, mode, isCan)) (found.get(c) || found.set(c, new Set()).get(c)).add(label);
-    }
-    render(mil, found);
-    setStatus(`Read at ${new Date().toLocaleTimeString()}.`, 'ok');
-  } catch (e) { setStatus(e.message, 'bad'); } finally { setBusy(false); }
-}
-
-function render(mil, found) {
-  $('#results').hidden = false;
-  const m = $('#mil');
-  m.textContent = !mil ? '' : mil.on ? `Check-engine light: ON (${mil.count} stored code${mil.count === 1 ? '' : 's'})` : 'Check-engine light: off';
-  m.className = 'mil ' + (mil?.on ? 'bad' : 'ok');
-  const box = $('#codes'); box.replaceChildren();
-  if (!found.size) { const p = document.createElement('p'); p.className = 'ok'; p.textContent = 'No fault codes found.'; box.append(p); return; }
-  const vehicle = $('#vehicle').value.trim();
-  for (const [code, kinds] of found) {
-    const row = document.createElement('div'); row.className = 'code';
-    const b = document.createElement('b'); b.textContent = code;
-    const right = document.createElement('div');
-    const d = document.createElement('div'); d.textContent = describe(code);
-    const meta = document.createElement('div'); meta.className = 'small'; meta.textContent = [...kinds].join(', ') + ' · ';
-    const a = document.createElement('a');
-    a.href = 'https://www.google.com/search?q=' + encodeURIComponent(`${code} ${vehicle || 'fault code'}`);
-    a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Look up';
-    meta.append(a); right.append(d, meta); row.append(b, right); box.append(row);
-  }
-}
-
-async function clearCodes() {
-  const dlg = $('#confirmClear');
-  dlg.showModal();
-  await new Promise(r => dlg.addEventListener('close', r, { once: true }));
-  if (dlg.returnValue !== 'yes') return;
-  setBusy(true); setStatus('Clearing codes…');
-  try {
-    await useBus('default');
-    const r = await link.send('04', 10000);
-    if (!messages(r).some(h => h.startsWith('44'))) throw new Error("The van didn't confirm. Make sure the engine is off and the ignition is on, then try again.");
-    setStatus('Codes cleared.', 'ok');
-  } catch (e) { setStatus(e.message, 'bad'); setBusy(false); return; }
-  setBusy(false);
-  readCodes();
-}
-
-// ---------- Browser support ----------
-function allowed(feature) { try { return document.featurePolicy ? document.featurePolicy.allowsFeature(feature) : true; } catch { return true; } }
-const canBle = !!navigator.bluetooth && allowed('bluetooth');
-const canSerial = !!navigator.serial && allowed('serial');
-function applySupport() {
-  $('#bleBtn').disabled = !canBle;
-  $('#serialBtn').hidden = $('#baudWrap').hidden = !canSerial;
-}
-if (!canBle) {
-  const s = $('#support'); s.hidden = false;
-  s.textContent = navigator.bluetooth
-    ? 'Bluetooth is blocked on this page because it is shown inside another page. Open it directly in Chrome.'
-    : 'This browser can\'t use Bluetooth. On Android, open this page in Chrome. On iPhone, open it in the free "Bluefy" browser app. Older non-BLE readers only work from a Windows laptop in Chrome or Edge: pair the reader in Windows first, then use "Connect (USB / COM port)".';
-}
-applySupport();
-
-$('#bleBtn').onclick = () => connect('ble');
-$('#serialBtn').onclick = () => connect('serial');
-$('#demoBtn').onclick = () => connect('demo');
-$('#readBtn').onclick = readCodes;
-$('#clearBtn').onclick = clearCodes;
-$('#liveBtn').onclick = toggleLive;
-try { $('#vehicle').value = localStorage.vehicle || ''; $('#vehicle').oninput = e => { localStorage.vehicle = e.target.value; }; } catch {}
-
-// Parser self-check: open the page with #test on the end of the address.
-function selfTest() {
-  const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}: got ${JSON.stringify(a)}`); };
-  eq(decodeDtc(0x01, 0x33), 'P0133', 'P code');
-  eq(decodeDtc(0x42, 0x34), 'C0234', 'C code');
-  eq(decodeDtc(0x9A, 0xBC), 'B1ABC', 'B code');
-  eq(decodeDtc(0xC1, 0x23), 'U0123', 'U code');
-  eq(parseDtcs('43 02 01 33 01 34\r\r', 3, true), ['P0133', 'P0134'], 'CAN single frame');
-  eq(parseDtcs(DEMO['03'], 3, true), ['P0401', 'P2263', 'P0299', 'P2463'], 'CAN multi frame');
-  eq(parseDtcs('43 00\r43 01 01 01', 3, true), ['P0101'], 'two computers');
-  eq(parseDtcs('43 01 33 00 00 00 00\r43 01 34 01 35 00 00', 3, false), ['P0133', 'P0134', 'P0135'], 'older K-line vans');
-  eq(parseDtcs('SEARCHING...\rNO DATA', 3, true), [], 'no data');
-  eq(parseDtcs('4A 01 04 20', 10, true), ['P0420'], 'permanent');
-  eq(parseMil('41 01 83 07 65 04\r41 01 00 00 00 00'), { on: true, count: 3 }, 'check-engine light');
-  eq(busProblem('UNABLE TO CONNECT'), true, 'bus problem');
-  const P = did => PARTNER.find(s => s.did === did), val = (did, r = DEMO['22' + did]) => parseDid(r, P(did));
-  eq(val('D52F').toFixed(1), '38.0', 'soot % (little-endian)');
-  eq(val('D415').toFixed(1), '88.0', 'coolant (signed + offset)');
-  eq(val('D49C'), 152300, 'mileage (32-bit)');
-  eq(val('D530'), 95008, 'DPF distance (multiplier)');
-  eq(val('D530', '62D530FFFF'), -16, 'negative value');
-  eq(val('D429'), 2.8, 'oil pressure');
-  eq(val('D52F', '7F2231'), undefined, 'refused reading');
-  eq(val('D49C', '62D49C0102'), undefined, 'short reply');
-  eq(showValue(212, P('D519')), '132 mi (212 km)', 'miles shown');
-  return 'All parser checks passed.';
-}
-if (location.hash === '#test') { try { setStatus(selfTest(), 'ok'); } catch (e) { setStatus('Self-check FAILED: ' + e.message, 'bad'); } }
-</script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
