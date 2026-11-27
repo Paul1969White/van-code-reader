@@ -49,6 +49,7 @@ select{padding:4px 6px}
 .lv span:first-child{min-width:0}
 .lv span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .lv.dim span:last-child{color:var(--muted);font-weight:400}
+#dpfBtn{margin-top:12px}.verdict{font-weight:700;font-size:1.1rem;margin:12px 0 4px}.dpf-text{margin:0 0 6px}#dpfResult h3{font-size:1rem;margin:14px 0 4px}#dpfResult ol{margin:0;padding-left:1.3em}
 .pill{display:inline-block;font-size:.8rem;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
 pre{white-space:pre-wrap;font-size:.8rem;max-height:40vh;overflow:auto;margin:8px 0 0}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);max-width:420px}
@@ -132,6 +133,8 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
   <div class="card" style="margin-top:12px">
     <h2>Particulate filter (DPF)</h2>
     <div class="bars"><div id="b-soot"></div><div id="b-regen"></div></div>
+    <button id="dpfBtn" class="primary">DPF health check</button>
+    <div id="dpfResult" aria-live="polite"></div>
     <p class="note" id="regenNote">The bar under the soot level shows the distance since the last regeneration against the average gap between the last 10. If it keeps going past the average, regenerations may not be finishing. A longer motorway run usually lets one complete.</p>
   </div>
   <div class="card">
@@ -205,6 +208,6 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
   <form method="dialog" class="row"><button value="no">Cancel</button><button value="yes" class="danger">Yes, clear codes</button></form>
 </dialog>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

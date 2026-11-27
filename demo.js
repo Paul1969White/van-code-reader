@@ -1,6 +1,6 @@
 // demo.js – a pretend van for trying the app without a reader.
 // 90-second cycle: idle 15 s, drive 60 s (a DPF regeneration runs half-way through), idle 15 s.
-import { makeLink } from './obd.js?v=3';
+import { makeLink } from './obd.js?v=4';
 
 const hex = (n, bytes = 1) => Math.max(0, Math.round(n)).toString(16).toUpperCase().padStart(bytes * 2, '0').slice(-bytes * 2);
 const le16 = n => { const h = hex(n, 2); return h.slice(2) + h.slice(0, 2); };
@@ -65,7 +65,7 @@ export function demoLink() {
     if (cmd === '10C0') return '50 C0';
     const did = {
       D52F: le16(soot * 10.24), D519: le16((s.regen ? 2 : 212) * 16), D525: le16(380 * 16), D526: le16(22.5 * 128) + le16(22.5 * 128),
-      D530: le16(95008 / 16), D54C: hex(s.regen ? 100 : 74), D54D: hex(88), D532: le16(31 * 128 / 25),
+      D530: le16(95008 / 16), D54C: hex(s.regen ? 100 : 74), D54D: hex(88), D532: hex(31 * 128 / 25, 2),
       D415: hex((s.coolant + 273.14) * 10, 2), D47D: hex((s.coolant + 4 + 273.14) * 10, 2), D429: hex((s.rpm > 1000 ? 2.8 : 1.4) * 1000, 2),
       D446: hex((300 + s.rpm / 10) * 10, 2), D78A: hex(s.volts * 128, 2), D467: hex(82 * 16, 2), D536: hex(6400, 2), D49C: '000252EC',
       D400: hex(s.rpm, 2), D402: hex(s.speed * 100, 2), D411: hex((31 + 273.14) * 10, 2), D41F: hex(3.2 * 1000, 2),

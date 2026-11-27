@@ -1,9 +1,10 @@
 // app.js – screens and wiring for Van Code Reader.
 import { obd, connectBle, connectSerial, init, readPids, supportedPids, readCodes, clearCodes, readReadiness, readVin,
-  readFreezeFrame, readDid, openSession, messages, parseDtcs, parseMil, parseDid, busProblem } from './obd.js?v=3';
-import { demoLink } from './demo.js?v=3';
-import { PIDS, selfTest as pidsTest } from './pids.js?v=3';
-import { dial, bar, hudTile, selfTest as gaugesTest } from './gauges.js?v=3';
+  readFreezeFrame, readDid, openSession, messages, parseDtcs, parseMil, parseDid, busProblem } from './obd.js?v=4';
+import { demoLink } from './demo.js?v=4';
+import { PIDS, selfTest as pidsTest } from './pids.js?v=4';
+import { dial, bar, hudTile, selfTest as gaugesTest } from './gauges.js?v=4';
+import { checkDpf, selfTest as dpfTest } from './dpf.js?v=4';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -307,18 +308,53 @@ async function readPeugeot(n) {
   } catch (e) { peugeotOff = true; setStatus(e.message, 'warn'); return; }
   if (pegTried >= PARTNER.length && !pegAnswered) { peugeotOff = true; setStatus("The engine computer didn't answer any Peugeot readings. Standard sensors still work.", 'warn'); }
 }
-function applyPeugeot(did, v) {
+function applyPeugeot(did, v, infer = true) {
   peg[did] = v;
   if (did === 'D415' && !supported?.has('05')) cur.coolant = v; // stand-ins when the standard sensor is missing
   if (did === 'D78A' && !supported?.has('42')) cur.volts = v;
   if (did === 'D52F') {
     cur.soot = v; G.soot.set(v);
+    if (!infer) { prevSoot = null; return; } // one-off reading: speed may be stale, so re-baseline instead of guessing
     // No "regenerating" flag exists for this engine computer, so infer it: soot falling while driving.
     if (prevSoot != null && speed > 0 && v < prevSoot - 1) regen = 'on';
     else if (regen === 'on' && v >= prevSoot - 0.2) { regen = 'done'; regenDoneAt = Date.now(); }
     prevSoot = v;
   }
   if ((did === 'D519' || did === 'D525') && peg.D519 != null && peg.D525 > 0) G.regen.set(peg.D519 / peg.D525 * 100);
+}
+
+// ---------- DPF health check (read-only, so it also works while driving) ----------
+const DPF_DIDS = ['D52F', 'D519', 'D525', 'D530', 'D532', 'D526', 'D54C', 'D54D'];
+async function dpfHealth(live) { // live: the dashboard was running, so its regeneration guess is current
+  setStatus('Checking the DPF…');
+  $('#dpfResult').replaceChildren();
+  const { mil, found } = await readCodes();
+  renderCodes(mil, found); saveHistory([...found.keys()]);
+  const v = {};
+  for (const did of DPF_DIDS) {
+    const s = PARTNER.find(p => p.did === did), x = await readDid(s);
+    const cell = $('#lv-' + did); if (cell) cell.textContent = showValue(x, s.fmt.unit);
+    if (x != null) { v[did] = x; applyPeugeot(did, x, false); }
+  }
+  const r = checkDpf({ soot: v.D52F, sinceKm: v.D519, avgKm: v.D525, leftKm: v.D530, ageing: v.D532, additiveG: v.D526,
+    capShort: v.D54C, capLong: v.D54D, codes: [...found.keys()], mil, regenActive: live && regen === 'on' });
+  renderDpf(r);
+  setStatus(`DPF checked at ${new Date().toLocaleTimeString()}.`, 'ok');
+}
+function renderDpf(r) {
+  const box = $('#dpfResult'); box.replaceChildren();
+  const cls = { good: 'ok', watch: 'warn', act: 'bad', info: '', unknown: '' };
+  const tag = { good: 'OK', watch: 'Watch', act: 'Act', info: 'Info' };
+  box.append(el('p', 'verdict ' + cls[r.verdict], r.title));
+  for (const i of r.items) {
+    const head = row(i.label, ''); head.lastChild.append(el('span', 'pill ' + cls[i.level], tag[i.level]));
+    box.append(head, el('p', 'small dpf-text', i.text));
+  }
+  if (r.steps.length) {
+    box.append(el('h3', '', 'What to do, cheapest first'));
+    const ol = el('ol'); r.steps.forEach(s => ol.append(el('li', '', s))); box.append(ol);
+  }
+  box.append(el('p', 'note', `Checked ${new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}. Limits are rough guides: Peugeot doesn't publish them.`));
 }
 
 // ---------- Alerts ----------
@@ -400,7 +436,7 @@ async function scanStandard() {
 let scanning = false;
 async function scanPeugeot() {
   await mustBeStopped('The Peugeot scan');
-  const doc = await (await fetch('peugeot-partner.json?v=3')).json();
+  const doc = await (await fetch('peugeot-partner.json?v=4')).json();
   const seen = new Set(), sigs = [];
   for (const s of [...PARTNER.map(p => ({ ...p, group: p.g })), ...doc.signals]) if (!seen.has(s.did + s.name)) { seen.add(s.did + s.name); sigs.push(s); }
   const box = $('#pegList'); box.replaceChildren();
@@ -487,6 +523,7 @@ $('#pegBtn').onclick = () => scanning ? (scanning = false) : exclusive(scanPeuge
 $('#vinBtn').onclick = () => exclusive(showVin);
 $('#readyBtn').onclick = () => exclusive(showReadiness);
 $('#freezeBtn').onclick = () => exclusive(showFreeze);
+$('#dpfBtn').onclick = () => { const live = dashOn; exclusive(() => dpfHealth(live)); };
 $('#histClear').onclick = () => { store.set('codeHistory', []); renderHistory(); };
 try { $('#vehicle').value = localStorage.vehicle || ''; $('#vehicle').oninput = e => { localStorage.vehicle = e.target.value; }; } catch {}
 renderHistory();
@@ -510,7 +547,7 @@ function selfTest() {
   eq(parseDid('7F2231', P('D52F')), undefined, 'refused reading');
   eq(showValue(212, 'kilometers'), '132 mi (212 km)', 'miles shown');
   eq(messages('014\r0: 49 02 01 56 46 33\r1: 37 4A 44 45 4D 30 58\r2: 30 30 30 30 30 30 31').length, 1, 'VIN reply joined');
-  pidsTest(eq); gaugesTest(eq);
+  pidsTest(eq); gaugesTest(eq); dpfTest(eq);
   return `All ${n} checks passed.`;
 }
 if (location.hash === '#test') { try { setStatus(selfTest(), 'ok'); } catch (e) { setStatus('Self-check FAILED: ' + e.message, 'bad'); } }

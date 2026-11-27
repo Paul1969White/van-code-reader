@@ -1,5 +1,5 @@
 // obd.js – talking to an ELM327 reader: connection, ELM set-up, reply parsing, fault codes, Peugeot readings.
-import { PIDS, decodeDtc, parseMode01, parseSupported, parseReadiness, parseFreezeDtc, parseVin } from './pids.js?v=3';
+import { PIDS, decodeDtc, parseMode01, parseSupported, parseReadiness, parseFreezeDtc, parseVin } from './pids.js?v=4';
 
 const enc = new TextEncoder();
 // BLE services used by common ELM327 clones, Vgate/Veepeak and OBDLink/vLinker adapters.
